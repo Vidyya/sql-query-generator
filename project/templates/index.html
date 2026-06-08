@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Natural Language to SQL Generator</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <!-- Prism.js for SQL syntax highlighting -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" />
+</head>
+<body>
+
+<!-- ── Top Navigation ──────────────────────────────────────────────────────── -->
+<nav class="navbar">
+  <div class="nav-brand">
+    <span class="nav-icon">⚡</span>
+    <span class="nav-title">NL2SQL <span class="nav-badge">AI</span></span>
+  </div>
+  <div class="nav-actions">
+    <button id="schemaToggleBtn" class="btn btn-ghost" title="View Schema">
+      🗄️ Schema
+    </button>
+    <button id="historyToggleBtn" class="btn btn-ghost" title="Query History">
+      🕓 History
+    </button>
+    <button id="themeToggleBtn" class="btn btn-ghost" title="Toggle theme" aria-label="Toggle dark/light mode">
+      🌙 Dark
+    </button>
+  </div>
+</nav>
+
+<!-- ── Main Layout ─────────────────────────────────────────────────────────── -->
+<main class="main-layout">
+
+  <!-- Left Panel -->
+  <section class="panel left-panel" aria-label="Query input">
+    <div class="panel-header">
+      <h2 class="panel-title">Ask in Plain English</h2>
+      <p class="panel-subtitle">Type your question and let AI write the SQL</p>
+    </div>
+
+    <div class="form-group">
+      <label for="questionInput" class="form-label">Your Question</label>
+      <textarea
+        id="questionInput"
+        class="form-textarea"
+        rows="4"
+        placeholder="e.g. Show all customers from Bangalore"
+        maxlength="500"
+        aria-describedby="charCount"
+      ></textarea>
+      <span id="charCount" class="char-count">0 / 500</span>
+    </div>
+
+    <!-- Quick example chips -->
+    <div class="examples-section">
+      <p class="examples-label">Try an example:</p>
+      <div class="chips-row" role="list">
+        <button class="chip" role="listitem" data-q="Show all customers from Bangalore">Customers in Bangalore</button>
+        <button class="chip" role="listitem" data-q="Find employees with salary greater than 50000">Salary &gt; 50k</button>
+        <button class="chip" role="listitem" data-q="Display top 5 products by sales">Top 5 Products</button>
+        <button class="chip" role="listitem" data-q="Count total students in each department">Students by Dept</button>
+        <button class="chip" role="listitem" data-q="Show all pending orders">Pending Orders</button>
+        <button class="chip" role="listitem" data-q="List employees in Engineering department">Engineering Team</button>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button id="generateBtn" class="btn btn-primary">
+        <span class="btn-icon">✨</span> Generate SQL
+      </button>
+      <button id="clearBtn" class="btn btn-secondary">
+        <span class="btn-icon">✕</span> Clear
+      </button>
+    </div>
+
+    <!-- Error / status message -->
+    <div id="statusMsg" class="status-msg" role="alert" aria-live="polite" hidden></div>
+  </section>
+
+  <!-- Right Panel -->
+  <section class="panel right-panel" aria-label="Generated SQL and results">
+
+    <!-- SQL Output card -->
+    <div class="card sql-card">
+      <div class="card-header">
+        <h3 class="card-title">Generated SQL</h3>
+        <div class="card-actions">
+          <button id="copySqlBtn" class="btn btn-ghost btn-sm" disabled title="Copy SQL">📋 Copy</button>
+          <button id="downloadBtn" class="btn btn-ghost btn-sm" disabled title="Download as .txt">⬇ Download</button>
+          <button id="executeBtn" class="btn btn-accent btn-sm" disabled title="Run query">▶ Execute</button>
+        </div>
+      </div>
+      <div class="sql-output-wrapper">
+        <pre id="sqlOutput" class="sql-output language-sql"><code id="sqlCode">-- Your SQL will appear here</code></pre>
+        <div id="sqlPlaceholder" class="sql-placeholder">
+          <span class="placeholder-icon">🤖</span>
+          <p>Enter a question and click <strong>Generate SQL</strong></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Results card -->
+    <div class="card results-card">
+      <div class="card-header">
+        <h3 class="card-title">Query Results <span id="rowCount" class="badge" hidden></span></h3>
+        <div id="loadingSpinner" class="spinner" hidden aria-label="Loading"></div>
+      </div>
+      <div id="resultsContainer" class="results-container">
+        <div class="results-empty">
+          <span class="placeholder-icon">📊</span>
+          <p>Execute a query to see results</p>
+        </div>
+      </div>
+    </div>
+
+  </section>
+</main>
+
+<!-- ── Schema Drawer ────────────────────────────────────────────────────────── -->
+<aside id="schemaDrawer" class="drawer" aria-label="Database schema" hidden>
+  <div class="drawer-header">
+    <h3>Database Schema</h3>
+    <button class="drawer-close" id="schemaCloseBtn" aria-label="Close schema">✕</button>
+  </div>
+  <div id="schemaContent" class="drawer-body">Loading…</div>
+</aside>
+
+<!-- ── History Drawer ───────────────────────────────────────────────────────── -->
+<aside id="historyDrawer" class="drawer" aria-label="Query history" hidden>
+  <div class="drawer-header">
+    <h3>Query History</h3>
+    <button class="drawer-close" id="historyCloseBtn" aria-label="Close history">✕</button>
+  </div>
+  <div class="drawer-search">
+    <input id="historySearch" type="search" placeholder="Search history…" class="search-input" />
+    <button id="clearHistoryBtn" class="btn btn-danger btn-sm">Clear All</button>
+  </div>
+  <div id="historyContent" class="drawer-body">Loading…</div>
+</aside>
+
+<!-- Overlay backdrop -->
+<div id="drawerOverlay" class="overlay" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-sql.min.js"></script>
+<script src="/static/script.js"></script>
+</body>
+</html>
